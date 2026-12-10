@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -679,6 +680,29 @@ private:
         }
 #endif
         QDir(tmpDir).removeRecursively();
+#ifndef Q_OS_WIN
+        // Register in Linux application menu (~/.local/share/applications)
+        QString appsDir = QDir::homePath() + "/.local/share/applications";
+        QDir().mkpath(appsDir);
+        QFile df(appsDir + "/" + prodId + ".desktop");
+        if (df.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            bool isTerm = (prodId != "sentinela-hub");
+            QString execCmd = isTerm ? ("sudo " + dest) : dest;
+            QString content = QString(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=%1\n"
+                "Comment=%2\n"
+                "Exec=%3\n"
+                "Icon=security-high\n"
+                "Terminal=%4\n"
+                "Categories=System;Security;\n")
+                .arg(cards[idx].spec.name, cards[idx].spec.descEn, execCmd, isTerm ? "true" : "false");
+            df.write(content.toUtf8());
+            df.close();
+            QProcess::execute("update-desktop-database", {appsDir});
+        }
+#endif
         progressBar->setVisible(false);
         detectLocal(cards[idx]);
         updateAllUi();
@@ -692,6 +716,7 @@ private:
         if (!removed) {
             removed = QProcess::execute("pkexec", {"rm", "-f", cards[idx].installedPath}) == 0;
         }
+        QFile::remove(QDir::homePath() + "/.local/share/applications/" + cards[idx].spec.id + ".desktop");
 #endif
         detectLocal(cards[idx]);
         updateAllUi();
@@ -719,6 +744,7 @@ private:
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
+    app.setWindowIcon(QIcon::fromTheme("sentinela-installer", QIcon(QDir::homePath() + "/.local/share/icons/hicolor/scalable/apps/sentinela-installer.svg")));
     InstallerWindow win;
     win.show();
     return app.exec();
