@@ -18,6 +18,7 @@
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSysInfo>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -32,8 +33,8 @@ struct ProductSpec {
     QString tagPt;
     QString descEn;
     QString descPt;
-    QString detailsEn;
-    QString detailsPt;
+    QString fullHtmlEn;
+    QString fullHtmlPt;
     bool linuxOnly;
 };
 
@@ -49,13 +50,13 @@ struct ProductCard {
     QLabel *titleLbl = nullptr;
     QLabel *descLbl = nullptr;
     QLabel *metaLbl = nullptr;
-    QPushButton *infoBtn = nullptr;
+    QPushButton *moreBtn = nullptr;
     QPushButton *actionBtn = nullptr;
     QPushButton *removeBtn = nullptr;
 };
 
 static const char *APP_STYLESHEET = R"(
-    QMainWindow, QDialog, QWidget#root {
+    QMainWindow, QDialog, QWidget#root, QWidget#scrollContent {
         background-color: #1e1e1e;
         color: #f6f5f4;
         font-family: "Inter", "Cantarell", "Noto Sans", sans-serif;
@@ -68,6 +69,10 @@ static const char *APP_STYLESHEET = R"(
     QFrame#card:hover {
         border-color: #4a4a4a;
         background-color: #2e2e2e;
+    }
+    QScrollArea {
+        border: none;
+        background-color: transparent;
     }
     QComboBox {
         background-color: #2a2a2a;
@@ -102,7 +107,7 @@ static const char *APP_STYLESHEET = R"(
         font-size: 12px;
         font-weight: 600;
         padding: 8px 16px;
-        min-width: 96px;
+        min-width: 98px;
     }
     QPushButton#primary:hover { background-color: #deddda; }
     QPushButton#primary:disabled { background-color: #383838; color: #77767b; }
@@ -115,6 +120,16 @@ static const char *APP_STYLESHEET = R"(
         padding: 7px 12px;
     }
     QPushButton#secondary:hover { background-color: #424242; color: #ffffff; }
+    QPushButton#link {
+        background-color: transparent;
+        color: #c0bfbc;
+        border: none;
+        padding: 2px 0px;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+    }
+    QPushButton#link:hover { color: #ffffff; text-decoration: underline; }
     QPushButton#ghost {
         background-color: #353535;
         color: #deddda;
@@ -131,7 +146,7 @@ class InstallerWindow : public QMainWindow {
 public:
     InstallerWindow(QWidget *parent = nullptr) : QMainWindow(parent) {
         setWindowTitle("Sentinela");
-        setFixedSize(640, 540);
+        setFixedSize(650, 565);
         setStyleSheet(APP_STYLESHEET);
 
         auto *central = new QWidget(this);
@@ -180,12 +195,35 @@ public:
                 "Terminal SOC", "Terminal SOC",
                 "Real-time NIDS, multi-protocol honeypots, covert tunnel detection & auto-ban firewall.",
                 "NIDS em tempo real, honeypots multi-protocolo, deteção de túneis e auto-ban na firewall.",
-                "• Captures SYN scans, ARP spoofing, DNS/ICMP covert tunnels & credential harvesting.\n"
-                "• Built-in Ratatui SOC terminal UI with MITRE ATT&CK mapping & live sockets.\n"
-                "• Cross-platform: Linux (sudo / CAP_NET_RAW for raw capture), macOS & Windows.",
-                "• Deteta SYN scans, ARP spoofing, túneis DNS/ICMP e roubo de credenciais.\n"
-                "• Terminal SOC (Ratatui) com mapeamento MITRE ATT&CK e inspetor de sockets.\n"
-                "• Multiplataforma: Linux (sudo / CAP_NET_RAW para captura raw), macOS e Windows.",
+                "<h3>What is Sentinela?</h3>"
+                "<p>A high-performance <b>Network Intrusion Detection System (NIDS)</b>, multi-protocol honeypot, and interactive SOC defense terminal written in 100% Rust.</p>"
+                "<h3>Key Features</h3>"
+                "<ul>"
+                "<li><b>Raw Packet & Scan Detection:</b> Detects Nmap SYN stealth scans, port sweeps, SYN floods, and ARP spoofing (<code>AF_PACKET</code> on Linux).</li>"
+                "<li><b>Multi-Protocol Honeypots:</b> Decoy listeners on ports like 2121 (FTP), 2222 (SSH), 2323 (Telnet), 8080/8443 (HTTP/HTTPS) with credential harvesting & session recording.</li>"
+                "<li><b>Covert Channel Watchdog:</b> DNS tunneling (high entropy / DGA), ICMP covert tunnels, and anti-ransomware honeyfile canary.</li>"
+                "<li><b>Active Defense:</b> One-key IP ban (<code>DROP</code> firewall), network Killswitch, auto-ban by threat score, MITRE ATT&amp;CK mapping, and Gotify/Discord/Slack webhooks.</li>"
+                "<li><b>Built-in Self-Updater:</b> Run <code>sentinela update</code> or press <code>V</code> inside the TUI.</li>"
+                "</ul>"
+                "<h3>Requirements & Quick Usage</h3>"
+                "<p><b>Linux:</b> Run with <code>sudo sentinela</code> (or grant <code>CAP_NET_RAW</code>) for raw SYN/ARP capture.<br>"
+                "<b>Windows:</b> Run as Administrator for firewall &amp; socket inspection (no extra drivers needed).<br>"
+                "<b>Quick flags:</b> <code>sentinela --auto-ban</code> · <code>sentinela --hub http://IP:8765</code> · <code>sentinela update</code></p>",
+
+                "<h3>O que é o Sentinela?</h3>"
+                "<p>Um <b>Sistema de Deteção de Intrusão em Rede (NIDS)</b>, honeypot multi-protocolo e terminal SOC interativo de defesa escrito em 100% Rust.</p>"
+                "<h3>Funcionalidades Principais</h3>"
+                "<ul>"
+                "<li><b>Deteção de Scans e Ataques Raw:</b> Apanha scans Nmap (<code>-sS</code>), varrimentos de portas, SYN floods e ARP spoofing (via <code>AF_PACKET</code> no Linux).</li>"
+                "<li><b>Honeypots Multi-Protocolo:</b> Armadilhas nas portas 2121 (FTP), 2222 (SSH), 2323 (Telnet), 8080/8443 (HTTP/HTTPS) com captura de credenciais e gravação de sessão.</li>"
+                "<li><b>Túneis Ocultos & Canário:</b> Analisador de entropia DNS/DGA, túneis ICMP e ficheiro-isca anti-ransomware.</li>"
+                "<li><b>Defesa Ativa:</b> Ban cirúrgico de IPs na firewall (<code>DROP</code>), Killswitch de rede, Auto-Ban por Threat Score, mapeamento MITRE ATT&amp;CK e webhooks (Gotify, Discord, Slack).</li>"
+                "<li><b>Auto-Atualização:</b> Corre <code>sentinela update</code> no terminal ou tecla <code>V</code> dentro do dashboard.</li>"
+                "</ul>"
+                "<h3>Requisitos & Como Usar</h3>"
+                "<p><b>Linux:</b> Corre com <code>sudo sentinela</code> (ou <code>CAP_NET_RAW</code>) para captura raw.<br>"
+                "<b>Windows:</b> Corre como Administrador para firewall e sockets (sem drivers extra).<br>"
+                "<b>Comandos rápidos:</b> <code>sentinela --auto-ban</code> · <code>sentinela --hub http://IP:8765</code> · <code>sentinela update</code></p>",
                 false
             },
             {
@@ -193,12 +231,29 @@ public:
                 "Desktop SIEM", "SIEM Desktop",
                 "Native GUI to centralize multiple Sentinela nodes with 2D threat map & MITRE ATT&CK.",
                 "Interface gráfica nativa para centralizar vários nós Sentinela com mapa 2D & MITRE ATT&CK.",
-                "• Aggregates real-time heartbeats & incidents from multiple Sentinela nodes.\n"
-                "• Interactive 2D threat map, forensic Raio-X view and multi-host correlation.\n"
-                "• Connect nodes with: sentinela --hub http://<hub-ip>:8765",
-                "• Agrega heartbeats e incidentes em tempo real de vários nós Sentinela.\n"
-                "• Mapa de ameaças 2D interativo, Raio-X forense e correlação multi-host.\n"
-                "• Liga os nós com: sentinela --hub http://<ip-do-hub>:8765",
+                "<h3>What is Sentinela Hub?</h3>"
+                "<p>A native Rust desktop <b>SIEM & Multi-Host Threat Correlation Center</b> designed to monitor all your Sentinela nodes from a single screen.</p>"
+                "<h3>Key Features</h3>"
+                "<ul>"
+                "<li><b>Multi-Host Correlation:</b> Receives live heartbeats and incidents from laptops, desktops, and servers running Sentinela.</li>"
+                "<li><b>2D Threat Map:</b> Visualizes attacker origins, geo-IP telemetry, and active threat flows across hosts.</li>"
+                "<li><b>Forensic Raio-X & MITRE ATT&amp;CK:</b> Deep-dive into payloads, credential attempts, and attack stages.</li>"
+                "</ul>"
+                "<h3>How to Connect Nodes</h3>"
+                "<p>Start <b>Sentinela Hub</b> on your main machine, then point any Sentinela node to it:<br>"
+                "<code>sentinela --hub http://&lt;hub-ip&gt;:8765</code></p>",
+
+                "<h3>O que é o Sentinela Hub?</h3>"
+                "<p>Um <b>Centro SIEM e Correlação Multi-Host</b> com interface gráfica nativa em Rust para gerir vários nós Sentinela num só ecrã.</p>"
+                "<h3>Funcionalidades Principais</h3>"
+                "<ul>"
+                "<li><b>Correlação Multi-Host:</b> Recebe heartbeats e incidentes em tempo real de portáteis, desktops e servidores com o Sentinela.</li>"
+                "<li><b>Mapa de Ameaças 2D:</b> Mostra a origem geográfica dos atacantes e o fluxo de ataques entre máquinas.</li>"
+                "<li><b>Raio-X Forense & MITRE ATT&amp;CK:</b> Inspeção detalhada de payloads, credenciais capturadas e táticas de ataque.</li>"
+                "</ul>"
+                "<h3>Como Ligar os Nós</h3>"
+                "<p>Abre o <b>Sentinela Hub</b> na máquina principal e liga qualquer nó Sentinela com:<br>"
+                "<code>sentinela --hub http://&lt;ip-do-hub&gt;:8765</code></p>",
                 true
             },
             {
@@ -206,12 +261,23 @@ public:
                 "Server Watchdog", "Watchdog Servidor",
                 "Ultra-lightweight passive intrusion & integrity watchdog with zero open ports for servers.",
                 "Watchdog passivo ultra-leve de intrusão e integridade sem portas abertas para servidores.",
-                "• Designed for headless Linux servers and VPS with minimal footprint.\n"
-                "• Zero open listening ports — passive log, integrity & intrusion monitoring.\n"
-                "• Ideal for 24/7 background protection.",
-                "• Feito para servidores Linux e VPS com consumo mínimo de recursos.\n"
-                "• Zero portas abertas — monitorização passiva de logs, integridade e intrusão.\n"
-                "• Ideal para correr em background 24/7.",
+                "<h3>What is Sentinela Lite?</h3>"
+                "<p>An ultra-lightweight, <b>zero-open-port passive watchdog</b> built in Rust specifically for headless Linux servers and VPS environments.</p>"
+                "<h3>Key Features</h3>"
+                "<ul>"
+                "<li><b>Zero Attack Surface:</b> Opens no listening TCP/UDP decoy ports — purely passive monitoring.</li>"
+                "<li><b>Nmap & Intrusion Watchdog:</b> Detects stealth port probes, abnormal connection bursts, and file integrity changes.</li>"
+                "<li><b>Minimal Footprint:</b> Tiny RAM/CPU usage designed to run 24/7 as a background systemd service.</li>"
+                "</ul>",
+
+                "<h3>O que é o Sentinela Lite?</h3>"
+                "<p>Um <b>watchdog passivo ultra-leve sem portas abertas</b> em Rust, pensado especificamente para servidores Linux e VPS.</p>"
+                "<h3>Funcionalidades Principais</h3>"
+                "<ul>"
+                "<li><b>Zero Superfície de Ataque:</b> Não abre nenhuma porta TCP/UDP à escuta — monitorização 100% passiva.</li>"
+                "<li><b>Vigilância Nmap & Integridade:</b> Deteta probes de rede, picos anómalos e alterações de integridade no sistema.</li>"
+                "<li><b>Consumo Mínimo:</b> Uso residual de RAM e CPU para correr 24/7 em background como serviço systemd.</li>"
+                "</ul>",
                 true
             }
         };
@@ -237,41 +303,40 @@ public:
             card.descLbl = new QLabel();
             card.descLbl->setWordWrap(true);
             card.descLbl->setStyleSheet("font-size: 12px; color: #c0bfbc;");
+
+            auto *metaRow = new QHBoxLayout();
+            metaRow->setSpacing(12);
             card.metaLbl = new QLabel();
             card.metaLbl->setStyleSheet("font-size: 11px; color: #9a9996;");
+            card.moreBtn = new QPushButton();
+            card.moreBtn->setObjectName("link");
+            card.moreBtn->setCursor(Qt::PointingHandCursor);
+            metaRow->addWidget(card.metaLbl);
+            metaRow->addWidget(card.moreBtn);
+            metaRow->addStretch();
 
             infoCol->addWidget(card.titleLbl);
             infoCol->addWidget(card.descLbl);
-            infoCol->addWidget(card.metaLbl);
+            infoCol->addLayout(metaRow);
 
             auto *btnCol = new QVBoxLayout();
             btnCol->setSpacing(6);
             btnCol->setAlignment(Qt::AlignVCenter);
 
-            auto *topBtns = new QHBoxLayout();
-            topBtns->setSpacing(6);
-
-            card.infoBtn = new QPushButton("?");
-            card.infoBtn->setObjectName("secondary");
-            card.infoBtn->setFixedWidth(34);
-
             card.actionBtn = new QPushButton();
             card.actionBtn->setObjectName("primary");
             card.actionBtn->setEnabled(false);
-
-            topBtns->addWidget(card.infoBtn);
-            topBtns->addWidget(card.actionBtn);
 
             card.removeBtn = new QPushButton();
             card.removeBtn->setObjectName("ghost");
             card.removeBtn->setVisible(false);
 
             size_t cardIndex = cards.size();
-            connect(card.infoBtn, &QPushButton::clicked, this, [this, cardIndex]() { showInfoDialog(cardIndex); });
+            connect(card.moreBtn, &QPushButton::clicked, this, [this, cardIndex]() { showInfoDialog(cardIndex); });
             connect(card.actionBtn, &QPushButton::clicked, this, [this, cardIndex]() { installCard(cardIndex); });
             connect(card.removeBtn, &QPushButton::clicked, this, [this, cardIndex]() { uninstallCard(cardIndex); });
 
-            btnCol->addLayout(topBtns);
+            btnCol->addWidget(card.actionBtn);
             btnCol->addWidget(card.removeBtn);
 
             row->addLayout(infoCol, 1);
@@ -313,7 +378,7 @@ private:
         QDialog dlg(this);
         dlg.setStyleSheet(APP_STYLESHEET);
         dlg.setWindowTitle(c.spec.name);
-        dlg.setFixedWidth(460);
+        dlg.resize(540, 460);
 
         auto *lay = new QVBoxLayout(&dlg);
         lay->setContentsMargins(22, 20, 22, 18);
@@ -321,19 +386,26 @@ private:
 
         auto *h = new QLabel(QString("%1  <span style='font-size:12px; color:#9a9996; font-weight:400;'>· %2</span>")
                                 .arg(c.spec.name, lang == Lang::En ? c.spec.tagEn : c.spec.tagPt));
-        h->setStyleSheet("font-size: 18px; font-weight: 700; color: #ffffff;");
+        h->setStyleSheet("font-size: 19px; font-weight: 700; color: #ffffff;");
 
+        auto *scroll = new QScrollArea();
+        scroll->setWidgetResizable(true);
         auto *box = new QFrame();
         box->setObjectName("card");
         auto *bl = new QVBoxLayout(box);
-        bl->setContentsMargins(16, 14, 16, 14);
-        auto *det = new QLabel(lang == Lang::En ? c.spec.detailsEn : c.spec.detailsPt);
+        bl->setContentsMargins(18, 16, 18, 16);
+
+        auto *det = new QLabel(lang == Lang::En ? c.spec.fullHtmlEn : c.spec.fullHtmlPt);
+        det->setTextFormat(Qt::RichText);
         det->setWordWrap(true);
-        det->setStyleSheet("font-size: 12px; color: #deddda; line-height: 1.45;");
+        det->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        det->setStyleSheet("font-size: 12px; color: #deddda;");
         bl->addWidget(det);
+        scroll->setWidget(box);
 
         QString repoUrl = QString("https://github.com/teizinh/%1").arg(c.spec.id);
         auto *urlLbl = new QLabel(QString("GitHub: <span style='color:#deddda;'>%1</span>").arg(repoUrl));
+        urlLbl->setTextInteractionFlags(Qt::TextSelectableByMouse);
         urlLbl->setStyleSheet("font-size: 12px; color: #9a9996;");
 
         auto *row = new QHBoxLayout();
@@ -352,7 +424,7 @@ private:
         row->addWidget(closeBtn);
 
         lay->addWidget(h);
-        lay->addWidget(box);
+        lay->addWidget(scroll, 1);
         lay->addWidget(urlLbl);
         lay->addLayout(row);
         dlg.exec();
@@ -453,7 +525,7 @@ private:
             c.titleLbl->setText(QString("%1  <span style='font-size:11px; color:#9a9996; font-weight:400;'>· %2</span>")
                                     .arg(c.spec.name, tag));
             c.descLbl->setText(lang == Lang::En ? c.spec.descEn : c.spec.descPt);
-            c.infoBtn->setToolTip(lang == Lang::En ? "Details & GitHub" : "Mais informações & GitHub");
+            c.moreBtn->setText(lang == Lang::En ? "See more ▾" : "Ver mais ▾");
 
             QString instTxt;
             if (c.installedPath.isEmpty()) {
