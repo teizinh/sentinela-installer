@@ -20,6 +20,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStandardPaths>
 #include <QSysInfo>
 #include <QRegularExpression>
 #include <QUrl>
@@ -680,7 +681,15 @@ private:
 #else
         QString userBinDir = QDir::homePath() + "/.local/bin";
         QString sysDest = "/usr/local/bin/" + prodId;
-        if (QProcess::execute("pkexec", {"install", "-m", "755", extractedBin, sysDest}) == 0) {
+        bool sysOk = false;
+        if (!QStandardPaths::findExecutable("pkexec").isEmpty()) {
+            sysOk = (QProcess::execute("pkexec", {"install", "-m", "755", extractedBin, sysDest}) == 0);
+        }
+        if (!sysOk && !QStandardPaths::findExecutable("konsole").isEmpty()) {
+            QString cmd = QString("sudo install -m 755 '%1' '%2'").arg(extractedBin, sysDest);
+            sysOk = (QProcess::execute("konsole", {"-e", "bash", "-lc", cmd}) == 0) && QFileInfo::exists(sysDest);
+        }
+        if (sysOk) {
             dest = sysDest;
         } else {
             QDir().mkpath(userBinDir);
