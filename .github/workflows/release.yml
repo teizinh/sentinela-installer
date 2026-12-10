@@ -63,7 +63,7 @@ jobs:
             choco install nsis -y --no-progress | Out-Null
           }
           & $nsis "/DVERSION=$ver" scripts/installer.nsi
-          dotnet tool install --global wix --version 4.0.5
+          dotnet tool install --global wix --version 5.0.2
           wix build scripts/installer.wxs -arch x64 -o sentinela-installer-windows-x64.msi
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
