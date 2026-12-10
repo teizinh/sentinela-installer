@@ -1,0 +1,7 @@
+build/
+dist/
+*.tar.gz
+*.zip
+*.exe
+*.msi
+*.sha256

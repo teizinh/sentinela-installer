@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt6 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ qt6-base-dev
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+      - name: Package Linux tarball
+        run: |
+          PKG="sentinela-installer-linux-x86_64"
+          mkdir -p "$PKG"
+          cp build/sentinela-installer-gui README.md LICENSE "$PKG/"
+          tar -czf "${PKG}.tar.gz" "$PKG"
+          sha256sum "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256"
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: |
+            sentinela-installer-linux-x86_64.tar.gz
+            sentinela-installer-linux-x86_64.tar.gz.sha256
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.2"
+          arch: "win64_msvc2022_64"
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "build/Release/sentinela-installer-gui.exe" -Destination dist/
+          windeployqt --release --no-translations dist/sentinela-installer-gui.exe
+      - name: Package ZIP, NSIS (.exe) & MSI (.msi)
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/* -DestinationPath "sentinela-installer-windows-x64.zip" -Force
+          makensis /DVERSION=0.1.0 scripts/installer.nsi
+          dotnet tool install --global wix --version 4.0.5
+          wix build scripts/installer.wxs -arch x64 -o sentinela-installer-windows-x64.msi
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: |
+            sentinela-installer-windows-x64.zip
+            sentinela-installer-windows-x64-setup.exe
+            sentinela-installer-windows-x64.msi

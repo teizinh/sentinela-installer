@@ -1,0 +1,30 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Sentinela Installer"
+           Manufacturer="Salvador Pontes (teizinh)"
+           Version="0.1.0.0"
+           UpgradeCode="B4E2E19A-4D78-4C3B-9D82-7A9C1F3E6A11"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Sentinela Installer is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Sentinela Installer" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Sentinela Installer" />
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="Sentinela Installer" Level="1">
+      <Files Include="..\dist\**" Directory="INSTALLFOLDER" />
+      <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Guid="C8F1A23B-6E45-4B12-8A90-1234567890AB">
+        <Shortcut Id="AppStartMenuShortcut"
+                  Name="Sentinela Installer"
+                  Target="[INSTALLFOLDER]sentinela-installer-gui.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="CleanAppProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\SentinelaInstaller" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>
