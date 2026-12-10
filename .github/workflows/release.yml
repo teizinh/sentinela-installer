@@ -55,8 +55,14 @@ jobs:
       - name: Package ZIP, NSIS (.exe) & MSI (.msi)
         shell: pwsh
         run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = if ($tag -match '^v(.+)$') { $matches[1] } else { "0.1.1" }
           Compress-Archive -Path dist/* -DestinationPath "sentinela-installer-windows-x64.zip" -Force
-          makensis /DVERSION=0.1.0 scripts/installer.nsi
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) {
+            choco install nsis -y --no-progress | Out-Null
+          }
+          & $nsis "/DVERSION=$ver" scripts/installer.nsi
           dotnet tool install --global wix --version 4.0.5
           wix build scripts/installer.wxs -arch x64 -o sentinela-installer-windows-x64.msi
       - uses: softprops/action-gh-release@v2
