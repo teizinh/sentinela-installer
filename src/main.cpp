@@ -21,9 +21,22 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSysInfo>
+#include <QRegularExpression>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <tuple>
 #include <vector>
+
+static std::tuple<int, int, int> parseSemver(const QString &raw) {
+    QRegularExpression re("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+    auto m = re.match(raw);
+    if (!m.hasMatch()) return {0, 0, 0};
+    return {m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).isEmpty() ? 0 : m.captured(3).toInt()};
+}
+
+static bool isNewerVersion(const QString &latest, const QString &installed) {
+    return parseSemver(latest) > parseSemver(installed);
+}
 
 enum class Lang { En, Pt };
 
@@ -549,10 +562,14 @@ private:
             if (c.latestTag == "none" || (!c.latestTag.isEmpty() && c.downloadUrl.isEmpty())) {
                 c.actionBtn->setText(lang == Lang::En ? "Unavailable" : "Indisponível");
                 c.actionBtn->setEnabled(false);
+            } else if (c.installedPath.isEmpty()) {
+                c.actionBtn->setText(lang == Lang::En ? "Install" : "Instalar");
+                c.actionBtn->setEnabled(!c.downloadUrl.isEmpty());
+            } else if (!c.latestTag.isEmpty() && !c.installedVer.isEmpty() && !isNewerVersion(c.latestTag, c.installedVer)) {
+                c.actionBtn->setText(lang == Lang::En ? "Up to date" : "Atualizado");
+                c.actionBtn->setEnabled(false);
             } else {
-                c.actionBtn->setText(c.installedPath.isEmpty()
-                                         ? (lang == Lang::En ? "Install" : "Instalar")
-                                         : (lang == Lang::En ? "Update" : "Atualizar"));
+                c.actionBtn->setText(lang == Lang::En ? "Update" : "Atualizar");
                 c.actionBtn->setEnabled(!c.downloadUrl.isEmpty());
             }
 
