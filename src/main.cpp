@@ -66,6 +66,7 @@ struct ProductCard {
     QLabel *descLbl = nullptr;
     QLabel *metaLbl = nullptr;
     QPushButton *moreBtn = nullptr;
+    QPushButton *openBtn = nullptr;
     QPushButton *actionBtn = nullptr;
     QPushButton *removeBtn = nullptr;
 };
@@ -338,6 +339,10 @@ public:
             btnCol->setSpacing(6);
             btnCol->setAlignment(Qt::AlignVCenter);
 
+            card.openBtn = new QPushButton();
+            card.openBtn->setObjectName("secondary");
+            card.openBtn->setVisible(false);
+
             card.actionBtn = new QPushButton();
             card.actionBtn->setObjectName("primary");
             card.actionBtn->setEnabled(false);
@@ -348,9 +353,11 @@ public:
 
             size_t cardIndex = cards.size();
             connect(card.moreBtn, &QPushButton::clicked, this, [this, cardIndex]() { showInfoDialog(cardIndex); });
+            connect(card.openBtn, &QPushButton::clicked, this, [this, cardIndex]() { openCard(cardIndex); });
             connect(card.actionBtn, &QPushButton::clicked, this, [this, cardIndex]() { installCard(cardIndex); });
             connect(card.removeBtn, &QPushButton::clicked, this, [this, cardIndex]() { uninstallCard(cardIndex); });
 
+            btnCol->addWidget(card.openBtn);
             btnCol->addWidget(card.actionBtn);
             btnCol->addWidget(card.removeBtn);
 
@@ -469,8 +476,11 @@ private:
 #if defined(Q_OS_WIN)
         candidates << qEnvironmentVariable("LOCALAPPDATA") + "/Sentinela/" + card.spec.id + ".exe";
 #else
+        QString inPath = QStandardPaths::findExecutable(card.spec.id);
+        if (!inPath.isEmpty()) candidates << inPath;
         candidates << "/usr/local/bin/" + card.spec.id
                    << "/usr/bin/" + card.spec.id
+                   << "/opt/" + card.spec.id + "/" + card.spec.id
                    << QDir::homePath() + "/.local/bin/" + card.spec.id
                    << QDir::homePath() + "/.cargo/bin/" + card.spec.id;
 #endif
@@ -573,6 +583,9 @@ private:
                 c.actionBtn->setText(lang == Lang::En ? "Update" : "Atualizar");
                 c.actionBtn->setEnabled(!c.downloadUrl.isEmpty());
             }
+
+            c.openBtn->setText(lang == Lang::En ? "Open" : "Abrir");
+            c.openBtn->setVisible(!c.installedPath.isEmpty());
 
             c.removeBtn->setText(lang == Lang::En ? "Uninstall" : "Desinstalar");
             c.removeBtn->setVisible(!c.installedPath.isEmpty());
@@ -733,6 +746,38 @@ private:
         detectLocal(cards[idx]);
         updateAllUi();
         setStatus((lang == Lang::En ? "Installed: " : "Instalado: ") + dest, "#57e389");
+    }
+
+    void openCard(size_t idx) {
+        const QString &path = cards[idx].installedPath;
+        const QString &prodId = cards[idx].spec.id;
+        if (path.isEmpty()) return;
+
+        bool started = false;
+#if defined(Q_OS_WIN)
+        if (prodId == "sentinela-hub") {
+            started = QProcess::startDetached(path, {});
+        } else {
+            started = QProcess::startDetached("cmd.exe", {"/c", "start", "\"\"", path});
+        }
+#else
+        if (prodId == "sentinela-hub") {
+            started = QProcess::startDetached(path, {});
+        } else {
+            QString quoted = path;
+            quoted.replace("'", "'\\''");
+            QString cmd = QString("sudo '%1'").arg(quoted);
+            if (!QStandardPaths::findExecutable("konsole").isEmpty()) {
+                started = QProcess::startDetached("konsole", {"-e", "bash", "-lc", cmd});
+            } else if (!QStandardPaths::findExecutable("x-terminal-emulator").isEmpty()) {
+                started = QProcess::startDetached("x-terminal-emulator", {"-e", "bash", "-lc", cmd});
+            }
+        }
+#endif
+        setStatus(
+            started ? ((lang == Lang::En ? "Launched " : "A abrir ") + cards[idx].spec.name)
+                    : ((lang == Lang::En ? "Failed to open " : "Erro ao abrir ") + cards[idx].spec.name),
+            started ? "#57e389" : "#f66151");
     }
 
     void uninstallCard(size_t idx) {
